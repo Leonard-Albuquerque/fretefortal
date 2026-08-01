@@ -221,8 +221,6 @@ Utilizar:
 * React
 * TypeScript
 * TailwindCSS
-* Prisma
-* PostgreSQL
 
 Para mapas:
 
