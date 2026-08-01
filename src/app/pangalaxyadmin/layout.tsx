@@ -1,23 +1,43 @@
-import PangalaxySidebar from '@/components/PangalaxySidebar';
+import { getAccessToken } from '@/app/utils/auth';
+import { getMeAction } from '@/app/actions/auth-action';
+import { redirect } from 'next/navigation';
 
-export const metadata = {
-  title: 'Telemetria Pangalaxy - Painel de Controle',
-  description: 'Painel global de análise de telemetria e logs de busca.',
-};
-
-export default function PangalaxyLayout({
+export default async function PangalaxyAdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return (
-    <div className="flex min-h-screen bg-[#FFFDFB] text-slate-800 transition-colors font-sans">
-      <PangalaxySidebar />
-      <main className="flex-1 flex flex-col min-h-screen overflow-y-auto">
-        <div className="flex-1 px-8 py-10">
-          {children}
-        </div>
-      </main>
-    </div>
-  );
+  const token = await getAccessToken();
+
+  // 1. Authentication check
+  if (!token || !token.value) {
+    redirect('/auth');
+  }
+
+  // 2. Superadmin Authorization check
+  const me = await getMeAction();
+  if (!me) {
+    redirect('/auth');
+  }
+
+  const userRole = (me.role || '').toLowerCase();
+  const isSuperAdmin = userRole === 'admin' || userRole === 'superadmin';
+
+  // If not superadmin, block access to Pangalaxy Admin global panel
+  if (!isSuperAdmin) {
+    const userStoreSlug =
+      me.storeSlug ||
+      me.store?.slug ||
+      (me as any)?.data?.storeSlug ||
+      (me as any)?.data?.store?.slug ||
+      (me as any)?.user?.store?.slug;
+
+    if (userStoreSlug) {
+      redirect(`/${userStoreSlug}/admin`);
+    } else {
+      redirect('/');
+    }
+  }
+
+  return <>{children}</>;
 }

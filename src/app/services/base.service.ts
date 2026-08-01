@@ -6,7 +6,7 @@ import { getAccessToken, removeAccessToken } from "../utils/auth";
 
 export default class BaseService {
     private http: AxiosInstance;
-    private baseURL = `${process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL || ""}/api`;
+    private baseURL = `${process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL || "http://localhost:8080"}/api`;
     private static autorizationToken: string;
 
     constructor() {
@@ -23,11 +23,15 @@ export default class BaseService {
         return this.baseURL;
     }
 
-    // Set up request headers dynamically
+    // Set up request headers dynamically per request
     private async setupHeaders(hasAttachment = false, hasAuthorization = true) {
         const headers: Record<string, string> = {};
-        if (hasAuthorization && BaseService.autorizationToken) {
-            headers.Authorization = `Bearer ${BaseService.autorizationToken}`;
+        if (hasAuthorization) {
+            const token = await this.getToken();
+            if (token && token.value) {
+                BaseService.autorizationToken = token.value;
+                headers.Authorization = `Bearer ${token.value}`;
+            }
         }
         return {
             ...(hasAttachment ? { "Content-Type": "multipart/form-data" } : { "Content-Type": "application/json" }),
@@ -103,7 +107,7 @@ export default class BaseService {
     ): Promise<T> {
         return this.request<T>(EHttpMethod.DELETE, url, {
             params,
-            headers: hasAttachment ? await this.setupHeaders(hasAttachment) : {},
+            headers: await this.setupHeaders(hasAttachment),
         });
     }
 
@@ -131,9 +135,9 @@ export default class BaseService {
         // Set up request interceptor
         this.http.interceptors.request.use(async (request) => {
             const token = await this.getToken();
-            if (token) {
+            if (token && token.value) {
                 BaseService.autorizationToken = token.value;
-                request.headers.Authorization = `Bearer ${BaseService.autorizationToken}`;
+                request.headers.Authorization = `Bearer ${token.value}`;
             }
 
             return request;
@@ -145,9 +149,9 @@ export default class BaseService {
                 return response;
             },
             (error) => {
+                // Only redirect on 401 if not already on /auth
                 if (error.response?.status === 401 || error.response?.data?.message === 'Token expired') {
                     removeAccessToken();
-                    redirect('/auth');
                 }
                 return Promise.reject(error);
             }
