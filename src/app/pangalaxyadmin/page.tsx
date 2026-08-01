@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma';
+import { getTelemetrySummaryAction, getTelemetryLogsAction } from '@/app/actions/telemetry-action';
 import {
   Activity,
   Search,
@@ -23,116 +23,26 @@ export const metadata = {
 };
 
 export default async function PangalaxyAdminPage() {
-  // Fetch general stats from DB
-  const [
-    totalSearches,
-    uniqueSessionsGroup,
-    successfulDeliveries,
-    failedDeliveries,
-    avgResponseTimeAggregate,
-    cepSearches,
-    addressSearches,
-    locationSearches,
-    topNeighborhoodsRaw,
-    storeShareRaw,
-    recentEvents
-  ] = await Promise.all([
-    // Total searches
-    prisma.searchEvent.count(),
-
-    // Unique visitors (sessions)
-    prisma.searchEvent.groupBy({
-      by: ['sessionId']
-    }),
-
-    // Delivery Available rate
-    prisma.searchEvent.count({ where: { deliveryAvailable: true } }),
-    prisma.searchEvent.count({ where: { deliveryAvailable: false } }),
-
-    // Response time
-    prisma.searchEvent.aggregate({
-      _avg: { responseTimeMs: true }
-    }),
-
-    // Search types
-    prisma.searchEvent.count({ where: { searchType: 'CEP' } }),
-    prisma.searchEvent.count({ where: { searchType: 'ADDRESS' } }),
-    prisma.searchEvent.count({ where: { searchType: 'LOCATION' } }),
-
-    // Top 10 Searched Neighborhoods
-    prisma.searchEvent.groupBy({
-      by: ['searchedNeighborhood'],
-      _count: { id: true },
-      where: {
-        searchedNeighborhood: { not: null }
-      },
-      orderBy: {
-        _count: {
-          id: 'desc'
-        }
-      },
-      take: 10
-    }),
-
-    // Share of searches by store
-    prisma.searchEvent.groupBy({
-      by: ['storeId'],
-      _count: { id: true },
-      orderBy: {
-        _count: {
-          id: 'desc'
-        }
-      }
-    }),
-
-    // Recent logs
-    prisma.searchEvent.findMany({
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-      include: {
-        store: {
-          select: {
-            name: true,
-            slug: true
-          }
-        }
-      }
-    })
+  const [summaryData, recentEventsData] = await Promise.all([
+    getTelemetrySummaryAction().catch(() => null),
+    getTelemetryLogsAction(50).catch(() => []),
   ]);
 
-  // Fetch all stores to map names
-  const allStores = await prisma.store.findMany({
-    select: { id: true, name: true, slug: true }
-  });
-
-  const storeMap = new Map(allStores.map(s => [s.id, s]));
-
-  const uniqueVisitors = uniqueSessionsGroup.length;
-  const avgResponseTime = avgResponseTimeAggregate._avg.responseTimeMs
-    ? Math.round(avgResponseTimeAggregate._avg.responseTimeMs)
-    : 0;
+  const totalSearches = summaryData?.totalSearches || 0;
+  const uniqueVisitors = summaryData?.uniqueVisitors || 0;
+  const successfulDeliveries = summaryData?.successfulDeliveries || 0;
+  const failedDeliveries = summaryData?.failedDeliveries || 0;
+  const avgResponseTime = summaryData?.avgResponseTime || 0;
+  const cepSearches = summaryData?.cepSearches || 0;
+  const addressSearches = summaryData?.addressSearches || 0;
+  const locationSearches = summaryData?.locationSearches || 0;
+  const topNeighborhoods = summaryData?.topNeighborhoods || [];
+  const storeShare = summaryData?.storeShare || [];
+  const recentEvents = recentEventsData || [];
 
   const successRate = totalSearches > 0
     ? Math.round((successfulDeliveries / totalSearches) * 100)
     : 0;
-
-  // Process store share data
-  const storeShare = storeShareRaw.map(item => {
-    const storeInfo = storeMap.get(item.storeId);
-    return {
-      name: storeInfo?.name || 'Desconhecida',
-      slug: storeInfo?.slug || '',
-      count: item._count.id,
-      percentage: totalSearches > 0 ? Math.round((item._count.id / totalSearches) * 100) : 0
-    };
-  });
-
-  // Process top neighborhoods
-  const topNeighborhoods = topNeighborhoodsRaw.map(item => ({
-    name: item.searchedNeighborhood || 'Desconhecido',
-    count: item._count.id,
-    percentage: totalSearches > 0 ? Math.round((item._count.id / totalSearches) * 100) : 0
-  }));
 
   return (
     <div className="space-y-12 animate-fadeIn text-slate-800">
@@ -297,7 +207,7 @@ export default async function PangalaxyAdminPage() {
             </h3>
             <div className="space-y-4">
               {storeShare.length > 0 ? (
-                storeShare.map((item, idx) => (
+                storeShare.map((item: any, idx: number) => (
                   <div key={idx} className="space-y-2">
                     <div className="flex justify-between text-xs font-bold">
                       <Link href={`/${item.slug}`} className="text-[#0D9488] hover:underline">{item.name}</Link>
@@ -327,7 +237,7 @@ export default async function PangalaxyAdminPage() {
             </h3>
             <div className="space-y-4 flex-1 flex flex-col justify-center">
               {topNeighborhoods.length > 0 ? (
-                topNeighborhoods.map((item, idx) => (
+                topNeighborhoods.map((item: any, idx: number) => (
                   <div key={idx} className="space-y-1.5">
                     <div className="flex justify-between text-xs font-semibold">
                       <span className="text-slate-700 flex items-center">
@@ -366,7 +276,7 @@ export default async function PangalaxyAdminPage() {
             <p className="text-xs text-slate-500 font-medium">Exibindo as últimas 50 consultas realizadas no sistema.</p>
           </div>
           <div className="text-xs font-mono bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg text-slate-600">
-            Banco de Dados: <span className="text-[#0D9488] font-bold">Neon Postgres</span>
+            API Backend: <span className="text-[#0D9488] font-bold">Cobertura085 Go API</span>
           </div>
         </div>
 
@@ -387,12 +297,11 @@ export default async function PangalaxyAdminPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {recentEvents.length > 0 ? (
-                recentEvents.map((event) => {
+                recentEvents.map((event: any) => {
                   const parsedDate = new Date(event.createdAt).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' });
 
-                  // Simple browser detection from userAgent
                   let browser = 'Unknown';
-                  const ua = event.userAgent.toLowerCase();
+                  const ua = (event.userAgent || '').toLowerCase();
                   if (ua.includes('firefox')) browser = 'Firefox';
                   else if (ua.includes('chrome') && !ua.includes('chrome-lighthouse')) browser = 'Chrome';
                   else if (ua.includes('safari') && !ua.includes('chrome')) browser = 'Safari';
@@ -403,7 +312,7 @@ export default async function PangalaxyAdminPage() {
                   return (
                     <tr key={event.id} className="hover:bg-slate-50 transition-colors text-slate-700">
                       <td className="p-4 whitespace-nowrap font-mono text-[10px] text-slate-400">{parsedDate}</td>
-                      <td className="p-4 font-bold text-slate-900">{event.store.name}</td>
+                      <td className="p-4 font-bold text-slate-900">{event.store?.name || 'Desconhecido'}</td>
                       <td className="p-4">
                         <span className={`px-2.5 py-0.5 rounded text-[10px] font-bold border ${event.searchType === 'CEP'
                             ? 'bg-[#F0FDFA] text-[#0D9488] border-[#CCFBF1]'

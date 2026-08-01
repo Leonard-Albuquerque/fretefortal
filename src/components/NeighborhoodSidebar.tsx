@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { updateNeighborhood } from '@/app/admin/neighborhoods/actions';
+import { updateNeighborhoodAction as updateNeighborhood } from '@/app/actions/neighborhood-action';
 import { X, Save, ShieldAlert, CheckCircle, ArrowRight } from 'lucide-react';
 import { useParams } from 'next/navigation';
 

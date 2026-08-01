@@ -1,7 +1,7 @@
-import { prisma } from '@/lib/prisma';
+import { getStoreBySlugAction } from '@/app/actions/store-action';
 import { notFound } from 'next/navigation';
 import QRCodeDownloadCard from '@/components/QRCodeDownloadCard';
-import { Wrench, Sparkles, Layers } from 'lucide-react';
+import { Wrench, Layers } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,22 +12,13 @@ interface PageProps {
 export default async function ResourcesPage({ params }: PageProps) {
   const { storeSlug } = await params;
 
-  const store = await prisma.store.findUnique({
-    where: { slug: storeSlug },
-    select: {
-      id: true,
-      name: true,
-      slug: true,
-      qrToken: true,
-    }
-  });
-
+  const store = await getStoreBySlugAction(storeSlug);
   if (!store) {
     notFound();
   }
 
   return (
-    <div className=" mx-auto space-y-6 py-2 animate-fadeIn">
+    <div className="mx-auto space-y-6 py-2 animate-fadeIn">
       {/* Page Header */}
       <div className="flex items-center justify-between pb-4 border-b border-slate-200/80">
         <div>
@@ -45,7 +36,7 @@ export default async function ResourcesPage({ params }: PageProps) {
       <QRCodeDownloadCard
         storeName={store.name}
         storeSlug={store.slug}
-        qrToken={store.qrToken}
+        qrToken={store.qrToken || ''}
       />
 
       {/* Future Resources Placeholder Section */}

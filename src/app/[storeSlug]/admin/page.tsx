@@ -1,5 +1,5 @@
-import { prisma } from '@/lib/prisma';
-import { MapPin, DollarSign, Clock, CheckCircle, XCircle } from 'lucide-react';
+import { getStoreBySlugAction, getDashboardStatsAction } from '@/app/actions/store-action';
+import { DollarSign, Clock, CheckCircle, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
@@ -12,33 +12,20 @@ interface PageProps {
 export default async function AdminDashboard({ params }: PageProps) {
   const { storeSlug } = await params;
 
-  // Find the store
-  const store = await prisma.store.findUnique({
-    where: { slug: storeSlug }
-  });
-
+  const store = await getStoreBySlugAction(storeSlug);
   if (!store) {
     notFound();
   }
 
-  // Fetch stats from DB filtered by this store
-  const [activeCount, inactiveCount, avgFeeAggregate, lastUpdatedNeighborhood] = await Promise.all([
-    prisma.neighborhood.count({ where: { storeId: store.id, deliveryEnabled: true } }),
-    prisma.neighborhood.count({ where: { storeId: store.id, deliveryEnabled: false } }),
-    prisma.neighborhood.aggregate({
-      _avg: { fee: true },
-      where: { storeId: store.id, deliveryEnabled: true }
-    }),
-    prisma.neighborhood.findFirst({
-      where: { storeId: store.id },
-      orderBy: { updatedAt: 'desc' },
-      select: { updatedAt: true }
-    })
-  ]);
+  const dashboardStats = await getDashboardStatsAction(store.id);
 
-  const avgFee = avgFeeAggregate._avg.fee ? Number(avgFeeAggregate._avg.fee) : 0;
-  const lastUpdated = lastUpdatedNeighborhood?.updatedAt 
-    ? new Date(lastUpdatedNeighborhood.updatedAt).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' }) 
+  const activeCount = dashboardStats?.activeCount || 0;
+  const inactiveCount = dashboardStats?.inactiveCount || 0;
+  const avgFee = dashboardStats?.avgFee ? Number(dashboardStats.avgFee) : 0;
+  const lastUpdatedRaw = dashboardStats?.lastUpdated;
+
+  const lastUpdated = lastUpdatedRaw
+    ? new Date(lastUpdatedRaw).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' })
     : 'Sem atualizações';
 
   const stats = [
@@ -47,29 +34,29 @@ export default async function AdminDashboard({ params }: PageProps) {
       value: activeCount,
       description: 'Atendidos pela loja',
       icon: CheckCircle,
-      color: 'text-[#0D9488] bg-[#F0FDFA] border border-[#CCFBF1]'
+      color: 'text-[#0D9488] bg-[#F0FDFA] border border-[#CCFBF1]',
     },
     {
       name: 'Bairros sem Entrega',
       value: inactiveCount,
       description: 'Não atendidos pela loja',
       icon: XCircle,
-      color: 'text-slate-500 bg-slate-100 border border-slate-200'
+      color: 'text-slate-500 bg-slate-100 border border-slate-200',
     },
     {
       name: 'Frete Médio',
       value: `R$ ${avgFee.toFixed(2)}`,
       description: 'Entre bairros ativos',
       icon: DollarSign,
-      color: 'text-[#FF8A65] bg-[#FFF4F0] border border-[#FFE3DC]'
+      color: 'text-[#FF8A65] bg-[#FFF4F0] border border-[#FFE3DC]',
     },
     {
       name: 'Última Atualização',
       value: lastUpdated.split(',')[0] || 'Hoje',
       description: lastUpdated.split(',')[1] ? `Hora: ${lastUpdated.split(',')[1].trim()}` : 'Sem registros',
       icon: Clock,
-      color: 'text-[#0D9488] bg-[#F0FDFA] border border-[#CCFBF1]'
-    }
+      color: 'text-[#0D9488] bg-[#F0FDFA] border border-[#CCFBF1]',
+    },
   ];
 
   return (
