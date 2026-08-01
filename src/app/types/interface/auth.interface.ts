@@ -3,6 +3,12 @@ export interface IAuthPayload {
   password: string;
 }
 
+export interface IAuthRegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+}
+
 export interface IAuthLoginData {
   access_token: string;
   user?: any;

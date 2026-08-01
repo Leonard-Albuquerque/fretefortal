@@ -1,12 +1,25 @@
 'use client';
 
 import { useState } from 'react';
-import { authLoginAction, getMeAction } from '@/app/actions/auth-action';
+import { authLoginAction, authRegisterAction, getMeAction } from '@/app/actions/auth-action';
 import { getStoresAction } from '@/app/actions/store-action';
 import { saveTokenAuth } from '@/app/utils/auth';
-import { Eye, EyeOff, Lock, Mail, Loader2, LogIn } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, User, Loader2, LogIn, UserPlus } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 
-export default function LoginForm() {
+interface LoginFormProps {
+  initialMode?: 'login' | 'register';
+}
+
+export default function LoginForm({ initialMode = 'login' }: LoginFormProps) {
+  const searchParams = useSearchParams();
+  const modeParam = searchParams.get('mode');
+
+  const [mode, setMode] = useState<'login' | 'register'>(
+    modeParam === 'register' ? 'register' : initialMode
+  );
+
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -14,10 +27,11 @@ export default function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Simple validation helpers
+  // Validation helpers
+  const isNameValid = mode === 'login' || name.trim().length >= 3;
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const isPasswordValid = password.length >= 8;
-  const isFormValid = isEmailValid && isPasswordValid && !loading;
+  const isFormValid = isNameValid && isEmailValid && isPasswordValid && !loading;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,14 +41,20 @@ export default function LoginForm() {
     setErrorMessage(null);
 
     try {
-      // 1. Submit credentials to auth action
-      const result = await authLoginAction({
-        email: email.trim(),
-        password,
-      });
+      // 1. Submit login or register action based on active mode
+      const result = mode === 'register'
+        ? await authRegisterAction({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+        })
+        : await authLoginAction({
+          email: email.trim(),
+          password,
+        });
 
       if (!result.ok) {
-        setErrorMessage(result.message || 'Erro ao realizar login. Tente novamente.');
+        setErrorMessage(result.message || 'Erro no processamento. Tente novamente.');
         setLoading(false);
         return;
       }
@@ -85,6 +105,39 @@ export default function LoginForm() {
 
   return (
     <div className="w-full space-y-6">
+      {/* Tab Switcher: Entrar / Criar Conta */}
+      <div className="flex p-1 bg-slate-100 rounded-2xl border border-slate-200/80">
+        <button
+          type="button"
+          onClick={() => {
+            setMode('login');
+            setErrorMessage(null);
+          }}
+          className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all duration-200 flex items-center justify-center space-x-1.5 cursor-pointer ${mode === 'login'
+            ? 'bg-white text-slate-900 shadow-sm shadow-slate-900/5'
+            : 'text-slate-500 hover:text-slate-800'
+            }`}
+        >
+          <LogIn className="h-3.5 w-3.5" />
+          <span>Entrar</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMode('register');
+            setErrorMessage(null);
+          }}
+          className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all duration-200 flex items-center justify-center space-x-1.5 cursor-pointer ${mode === 'register'
+            ? 'bg-white text-slate-900 shadow-sm shadow-slate-900/5'
+            : 'text-slate-500 hover:text-slate-800'
+            }`}
+        >
+          <UserPlus className="h-3.5 w-3.5" />
+          <span>Criar Conta</span>
+        </button>
+      </div>
+
       <form onSubmit={handleSubmit} className="space-y-4">
         {errorMessage && (
           <div className="p-3.5 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl font-medium animate-fadeIn flex items-center justify-between">
@@ -96,6 +149,34 @@ export default function LoginForm() {
             >
               ×
             </button>
+          </div>
+        )}
+
+        {/* Name Input (Register mode only) */}
+        {mode === 'register' && (
+          <div className="space-y-1 animate-fadeIn">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+              Nome / Nome da Loja
+            </label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <User className="h-4 w-4" />
+              </div>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ex: Pizzaria Fortaleza"
+                disabled={loading}
+                className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0D9488] focus:bg-white transition-all disabled:opacity-50"
+                required={mode === 'register'}
+              />
+            </div>
+            {name.length > 0 && name.trim().length < 3 && (
+              <span className="text-[11px] text-rose-500 font-medium ml-1">
+                O nome deve ter no mínimo 3 caracteres
+              </span>
+            )}
           </div>
         )}
 
@@ -163,21 +244,20 @@ export default function LoginForm() {
         <button
           type="submit"
           disabled={!isFormValid || loading}
-          className={`w-full py-3.5 px-4 rounded-xl text-sm font-bold text-white transition-all duration-200 flex items-center justify-center space-x-2 shadow-md shadow-[#0D9488]/20 ${
-            !isFormValid || loading
-              ? 'bg-[#0D9488]/60 text-white/80 cursor-not-allowed shadow-none'
-              : 'bg-gradient-to-r from-[#0D9488] to-[#14B8A6] hover:brightness-105 active:scale-[0.99]'
-          }`}
+          className={`w-full py-3.5 px-4 rounded-xl text-sm font-bold text-white transition-all duration-200 flex items-center justify-center space-x-2 shadow-md shadow-[#0D9488]/20 ${!isFormValid || loading
+            ? 'bg-[#0D9488]/60 text-white/80 cursor-not-allowed shadow-none'
+            : 'bg-gradient-to-r from-[#0D9488] to-[#14B8A6] hover:brightness-105 active:scale-[0.99]'
+            }`}
         >
           {loading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Entrando no painel...</span>
+              <span>{mode === 'register' ? 'Criando conta...' : 'Entrando...'}</span>
             </>
           ) : (
             <>
-              <LogIn className="h-4 w-4" />
-              <span>Entrar</span>
+              {mode === 'register' ? <UserPlus className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
+              <span>{mode === 'register' ? 'Criar Conta' : 'Entrar'}</span>
             </>
           )}
         </button>
@@ -195,8 +275,8 @@ export default function LoginForm() {
       <button
         type="button"
         onClick={handleGoogleLogin}
-        disabled={loading}
-        className="w-full py-3 px-4 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-all flex items-center justify-center space-x-3 shadow-xs hover:border-slate-300 active:scale-[0.99]"
+        disabled={true}
+        className="w-full py-3 px-4  opacity-50 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-all flex items-center justify-center space-x-3 shadow-xs hover:border-slate-300 active:scale-[0.99]"
       >
         <svg className="w-5 h-5" viewBox="0 0 24 24">
           <path

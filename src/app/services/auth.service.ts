@@ -1,5 +1,5 @@
 import BaseService from "./base.service";
-import { IAuthPayload, IAuthLoginData, IAuthMeResponse } from "@/app/types";
+import { IAuthPayload, IAuthRegisterPayload, IAuthLoginData, IAuthMeResponse } from "@/app/types";
 
 export class AuthService extends BaseService {
     constructor() {
@@ -8,6 +8,10 @@ export class AuthService extends BaseService {
 
     async authLogin(payload: IAuthPayload): Promise<IAuthLoginData> {
         return await this.post<IAuthLoginData, IAuthPayload>("v1/auth/login", payload);
+    }
+
+    async authRegister(payload: IAuthRegisterPayload): Promise<IAuthLoginData> {
+        return await this.post<IAuthLoginData, IAuthRegisterPayload>("v1/auth/register", payload);
     }
 
     async getMe(): Promise<IAuthMeResponse> {

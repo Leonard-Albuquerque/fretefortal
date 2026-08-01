@@ -2,7 +2,7 @@
 
 import useService from "../hooks/use-service";
 import { saveTokenAuth, removeAccessToken } from "../utils/auth";
-import { IAuthPayload, IAuthResponse, IAuthMeResponse } from "@/app/types";
+import { IAuthPayload, IAuthRegisterPayload, IAuthResponse, IAuthMeResponse } from "@/app/types";
 
 const { authService } = useService();
 
@@ -42,6 +42,29 @@ export async function authLoginAction(payload: IAuthPayload): Promise<IAuthRespo
       error?.response?.data?.message ||
       error?.message ||
       "Ocorreu um erro ao autenticar. Verifique suas credenciais e tente novamente.";
+
+    return { ok: false, message, status };
+  }
+}
+
+export async function authRegisterAction(payload: IAuthRegisterPayload): Promise<IAuthResponse> {
+  try {
+    const res = await authService.authRegister(payload);
+    const token = extractToken(res);
+
+    if (token) {
+      await saveTokenAuth(token);
+    } else {
+      console.warn("authRegisterAction: Could not extract access token from response payload:", res);
+    }
+
+    return { ok: true, data: { access_token: token || '', raw: res } as any };
+  } catch (error: any) {
+    const status = error?.response?.status;
+    const message =
+      error?.response?.data?.message ||
+      error?.message ||
+      "Ocorreu um erro ao criar a conta. Tente novamente com outro e-mail.";
 
     return { ok: false, message, status };
   }

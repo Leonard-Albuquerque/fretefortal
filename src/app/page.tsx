@@ -1,5 +1,7 @@
 import { getStoresAction } from '@/app/actions/store-action';
 import StoreSearch from '@/components/StoreSearch';
+import Link from 'next/link';
+import { LogIn } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,6 +34,15 @@ export default async function HomePage() {
             <img src="/logo.png" alt="Cobertura085 Logo" className="object-contain w-9 rounded-lg" />
             <span className="font-bold text-lg text-slate-900 tracking-tight">Cobertura085</span>
           </div>
+
+          {/* Header Action: Entrar */}
+          <Link
+            href="/auth"
+            className="px-4 py-2 text-xs font-bold text-[#0D9488] bg-[#F0FDFA] hover:bg-[#CCFBF1] border border-[#CCFBF1] rounded-xl transition-all shadow-2xs hover:shadow-xs flex items-center space-x-1.5 cursor-pointer"
+          >
+            <LogIn className="h-3.5 w-3.5" />
+            <span>Entrar</span>
+          </Link>
         </div>
       </header>
 
