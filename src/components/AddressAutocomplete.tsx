@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { searchAddressSuggestions } from '@/app/actions';
+import { searchAddressSuggestionsAction as searchAddressSuggestions } from '@/app/actions/shipping-action';
 import { Search, Loader2, MapPin } from 'lucide-react';
 
 interface Suggestion {

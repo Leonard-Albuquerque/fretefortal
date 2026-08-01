@@ -67,7 +67,7 @@ export default class BaseService {
         });
     }
 
-    // Generic UPDATE Verb action
+    // Generic UPDATE (PUT) Verb action
     public async update<T, P>(
         url: string,
         payload: P,
@@ -75,6 +75,20 @@ export default class BaseService {
         hasAttachment = false
     ): Promise<T> {
         return this.request<T>(EHttpMethod.PUT, url, {
+            params,
+            data: payload,
+            headers: await this.setupHeaders(hasAttachment),
+        });
+    }
+
+    // Generic PATCH Verb action
+    public async patch<T, P>(
+        url: string,
+        payload?: P,
+        params?: IService.IParams,
+        hasAttachment = false
+    ): Promise<T> {
+        return this.request<T>(EHttpMethod.PATCH, url, {
             params,
             data: payload,
             headers: await this.setupHeaders(hasAttachment),

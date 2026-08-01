@@ -1,4 +1,5 @@
-import { prisma } from '@/lib/prisma';
+import { getStoreBySlugAction } from '@/app/actions/store-action';
+import { getStoreNeighborhoodsAction } from '@/app/actions/neighborhood-action';
 import NeighborhoodsConfigurator from '@/components/NeighborhoodsConfigurator';
 import { notFound } from 'next/navigation';
 
@@ -11,35 +12,17 @@ interface PageProps {
 export default async function NeighborhoodsPage({ params }: PageProps) {
   const { storeSlug } = await params;
 
-  // Find the store
-  const store = await prisma.store.findUnique({
-    where: { slug: storeSlug }
-  });
-
+  const store = await getStoreBySlugAction(storeSlug);
   if (!store) {
     notFound();
   }
 
-  // Fetch only neighborhoods configs for this store, sorted alphabetically by official name
-  const neighborhoods = await prisma.neighborhood.findMany({
-    where: {
-      storeId: store.id,
-    },
-    include: {
-      baseNeighborhood: true,
-    },
-    orderBy: {
-      baseNeighborhood: {
-        officialName: 'asc',
-      },
-    },
-  });
+  const dbNeighborhoods = await getStoreNeighborhoodsAction(store.id);
 
-  // Serialize Decimal database types to Numbers for React Client Components props
-  const serializedNeighborhoods = neighborhoods.map((n) => ({
+  const serializedNeighborhoods = (dbNeighborhoods || []).map((n: any) => ({
     id: n.id,
-    name: n.baseNeighborhood.name,
-    officialName: n.baseNeighborhood.officialName,
+    name: n.baseNeighborhood?.name || n.name,
+    officialName: n.baseNeighborhood?.officialName || n.officialName,
     deliveryEnabled: n.deliveryEnabled,
     fee: Number(n.fee),
     deliveryTime: n.deliveryTime,

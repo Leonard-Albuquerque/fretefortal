@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma';
+import { getStoreBySlugAction } from '@/app/actions/store-action';
 import SettingsForm from '@/components/SettingsForm';
 import { notFound } from 'next/navigation';
 
@@ -11,19 +11,11 @@ interface PageProps {
 export default async function SettingsPage({ params }: PageProps) {
   const { storeSlug } = await params;
 
-  // Find the store
-  const store = await prisma.store.findUnique({
-    where: { slug: storeSlug },
-    include: {
-      pickupPoints: true
-    }
-  });
-
+  const store = await getStoreBySlugAction(storeSlug);
   if (!store) {
     notFound();
   }
 
-  // Convert fields for props serialization
   const serializedStore = {
     id: store.id,
     name: store.name,
@@ -31,36 +23,32 @@ export default async function SettingsPage({ params }: PageProps) {
     address: store.address,
     operatingHours: store.operatingHours,
     pickupEnabled: store.pickupEnabled,
-    logoUrl: store.logoUrl,
-    bannerUrl: store.bannerUrl,
-    description: store.description,
-    instagram: store.instagram,
-    catalogUrl: store.catalogUrl,
-    websiteUrl: store.websiteUrl,
-    operatingHoursJson: store.operatingHoursJson ? JSON.parse(JSON.stringify(store.operatingHoursJson)) : null,
-    deliveryTimeDefault: store.deliveryTimeDefault,
-    deliveryAvailableMsg: store.deliveryAvailableMsg,
-    deliveryUnavailableMsg: store.deliveryUnavailableMsg,
-    sameDayCutoff: store.sameDayCutoff,
-    cutoffMessage: store.cutoffMessage,
-    pickupPoints: store.pickupPoints.map(p => ({
+    logoUrl: store.logoUrl || undefined,
+    bannerUrl: store.bannerUrl || undefined,
+    description: store.description || undefined,
+    instagram: store.instagram || undefined,
+    catalogUrl: store.catalogUrl || undefined,
+    websiteUrl: store.websiteUrl || undefined,
+    lineOfBusiness: store.lineOfBusiness || undefined,
+    customLineOfBusiness: store.customLineOfBusiness || undefined,
+    operatingHoursJson: store.operatingHoursJson ? JSON.parse(JSON.stringify(store.operatingHoursJson)) : undefined,
+    deliveryTimeDefault: store.deliveryTimeDefault || undefined,
+    deliveryAvailableMsg: store.deliveryAvailableMsg || undefined,
+    deliveryUnavailableMsg: store.deliveryUnavailableMsg || undefined,
+    sameDayCutoff: store.sameDayCutoff || undefined,
+    cutoffMessage: store.cutoffMessage || undefined,
+    pickupPoints: (store.pickupPoints || []).map((p: any) => ({
       id: p.id,
       name: p.name || '',
       address: p.address,
-      latitude: p.latitude,
-      longitude: p.longitude,
-      instructions: p.instructions || ''
-    }))
+      latitude: p.latitude ?? undefined,
+      longitude: p.longitude ?? undefined,
+      instructions: p.instructions || '',
+    })),
   };
 
   return (
     <div className="max-w-2xl mx-auto flex flex-col justify-center min-h-[calc(100vh-12rem)] space-y-6 py-1 animate-fadeIn">
-      {/* <div className="text-center border-b border-[#F1ECE6] pb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-          Configurações da Loja
-        </h1>
-      </div> */}
-
       <div className="w-full">
         <SettingsForm initialStore={serializedStore} />
       </div>

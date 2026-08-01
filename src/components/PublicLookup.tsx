@@ -2,7 +2,12 @@
 
 import { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
-import { lookupCep, lookupAddress, lookupCoords, lookupSelectedAddress } from '@/app/actions';
+import {
+  lookupCepAction as lookupCep,
+  lookupAddressAction as lookupAddress,
+  lookupCoordsAction as lookupCoords,
+  lookupSelectedAddressAction as lookupSelectedAddress,
+} from '@/app/actions/shipping-action';
 import {
   Search,
   MapPin,

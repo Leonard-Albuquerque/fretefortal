@@ -1,6 +1,7 @@
-import { prisma } from '@/lib/prisma';
+import { getStoreBySlugAction } from '@/app/actions/store-action';
+import { getStoreNeighborhoodsAction } from '@/app/actions/neighborhood-action';
 import PublicLookup from '@/components/PublicLookup';
-import { Motorbike, Clock, MapPin, Settings, Building2 } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
@@ -12,58 +13,50 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps) {
   const { storeSlug } = await params;
-  const store = await prisma.store.findUnique({
-    where: { slug: storeSlug },
-  });
+  try {
+    const store = await getStoreBySlugAction(storeSlug);
 
-  return {
-    title: store ? `Consulte seu Frete - ${store.name}` : 'Consulte seu Frete - Fortaleza',
-    description: `Descubra rapidamente se entregamos no seu bairro, o valor da taxa de entrega e o prazo para ${store?.name || 'sua loja'}.`,
-  };
+    return {
+      title: store ? `Consulte seu Frete - ${store.name}` : 'Consulte seu Frete - Fortaleza',
+      description: `Descubra rapidamente se entregamos no seu bairro, o valor da taxa de entrega e o prazo para ${store?.name || 'sua loja'}.`,
+    };
+  } catch (e) {
+    return {
+      title: 'Consulte seu Frete - Fortaleza',
+      description: 'Descubra rapidamente se entregamos no seu bairro, o valor da taxa de entrega e o prazo para sua loja.',
+    };
+  }
 }
 
 export default async function StoreHome({ params }: PageProps) {
   const { storeSlug } = await params;
 
-  // Get store details
-  const store = await prisma.store.findUnique({
-    where: { slug: storeSlug },
-    include: {
-      pickupPoints: true
-    }
-  });
-
+  const store = await getStoreBySlugAction(storeSlug);
   if (!store) {
     notFound();
   }
 
-  // Fetch all neighborhoods for this store
-  const dbNeighborhoods = await prisma.neighborhood.findMany({
-    where: { storeId: store.id },
-    include: {
-      baseNeighborhood: true
-    }
-  });
+  const dbNeighborhoods = await getStoreNeighborhoodsAction(store.id);
 
-  const initialNeighborhoods = dbNeighborhoods.map((n) => ({
+  const initialNeighborhoods = (dbNeighborhoods || []).map((n: any) => ({
     id: n.id,
-    name: n.baseNeighborhood.name,
-    officialName: n.baseNeighborhood.officialName,
+    name: n.baseNeighborhood?.name || n.name,
+    officialName: n.baseNeighborhood?.officialName || n.officialName,
     deliveryEnabled: n.deliveryEnabled,
     fee: Number(n.fee),
     deliveryTime: n.deliveryTime,
     minimumOrder: n.minimumOrder ? Number(n.minimumOrder) : null,
     freeDeliveryThreshold: n.freeDeliveryThreshold ? Number(n.freeDeliveryThreshold) : null,
-    notes: n.notes
+    notes: n.notes,
   }));
 
-  const serializedPickupPoints = store.pickupPoints.map((p) => ({
+  const serializedPickupPoints = (store.pickupPoints || []).map((p: any) => ({
     id: p.id,
     name: p.name || '',
     address: p.address,
-    latitude: p.latitude,
-    longitude: p.longitude,
-    instructions: p.instructions || ''
+    latitude: p.latitude ?? undefined,
+    longitude: p.longitude ?? undefined,
+    instructions: p.instructions || '',
   }));
 
   return (
@@ -72,15 +65,15 @@ export default async function StoreHome({ params }: PageProps) {
       <header className="bg-white/80 backdrop-blur-md border-b border-[#F1ECE6] sticky top-0 z-50 transition-colors shadow-sm shadow-slate-900/5">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center space-x-2.5">
-            {store.logoUrl ?
+            {store.logoUrl ? (
               <div className="flex items-center">
                 <img src={store.logoUrl} alt={store.name} className="object-contain w-9 h-9 rounded-xl border border-slate-100 shadow-xs" />
               </div>
-              :
+            ) : (
               <div className="bg-gradient-to-r from-[#0D9488] to-[#14B8A6] p-2 rounded-xl text-white shadow-xs">
                 <Building2 className="h-5 w-5" />
               </div>
-            }
+            )}
             <span className="font-bold text-lg text-slate-900 tracking-tight">{store.name}</span>
           </Link>
         </div>
@@ -96,17 +89,17 @@ export default async function StoreHome({ params }: PageProps) {
           storeAddress={store.address}
           operatingHours={store.operatingHours}
           initialNeighborhoods={initialNeighborhoods}
-          logoUrl={store.logoUrl}
-          bannerUrl={store.bannerUrl}
-          description={store.description}
-          instagram={store.instagram}
-          catalogUrl={store.catalogUrl}
-          websiteUrl={store.websiteUrl}
-          deliveryTimeDefault={store.deliveryTimeDefault}
-          deliveryAvailableMsg={store.deliveryAvailableMsg}
-          deliveryUnavailableMsg={store.deliveryUnavailableMsg}
-          sameDayCutoff={store.sameDayCutoff}
-          cutoffMessage={store.cutoffMessage}
+          logoUrl={store.logoUrl || undefined}
+          bannerUrl={store.bannerUrl || undefined}
+          description={store.description || undefined}
+          instagram={store.instagram || undefined}
+          catalogUrl={store.catalogUrl || undefined}
+          websiteUrl={store.websiteUrl || undefined}
+          deliveryTimeDefault={store.deliveryTimeDefault || undefined}
+          deliveryAvailableMsg={store.deliveryAvailableMsg || undefined}
+          deliveryUnavailableMsg={store.deliveryUnavailableMsg || undefined}
+          sameDayCutoff={store.sameDayCutoff || undefined}
+          cutoffMessage={store.cutoffMessage || undefined}
           pickupPoints={serializedPickupPoints}
         />
       </main>

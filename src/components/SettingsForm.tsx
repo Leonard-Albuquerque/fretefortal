@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { updateStoreSettings } from '@/app/admin/settings/actions';
+import { updateStoreSettingsAction as updateStoreSettings } from '@/app/actions/store-action';
 import {
   Save,
   CheckCircle,

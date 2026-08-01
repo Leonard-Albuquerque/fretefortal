@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { updateMultipleNeighborhoods } from '@/app/admin/neighborhoods/actions';
+import { updateMultipleNeighborhoodsAction as updateMultipleNeighborhoods } from '@/app/actions/neighborhood-action';
 import { X, Check, Save, Settings, ArrowRight, ArrowLeft } from 'lucide-react';
 import { useParams } from 'next/navigation';
 

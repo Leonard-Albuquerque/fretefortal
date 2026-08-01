@@ -1,5 +1,5 @@
 import AdminSidebar from '@/components/AdminSidebar';
-import { prisma } from '@/lib/prisma';
+import { getStoreBySlugAction } from '@/app/actions/store-action';
 import { notFound } from 'next/navigation';
 
 export const metadata = {
@@ -15,10 +15,7 @@ export default async function AdminLayout({
   params: Promise<{ storeSlug: string }>;
 }) {
   const { storeSlug } = await params;
-
-  const store = await prisma.store.findUnique({
-    where: { slug: storeSlug }
-  });
+  const store = await getStoreBySlugAction(storeSlug);
 
   if (!store) {
     notFound();
@@ -38,11 +35,6 @@ export default async function AdminLayout({
               {store.name}
             </span>
           </div>
-          {/* <div className="flex items-center space-x-4 flex-shrink-0">
-            <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#0D9488] bg-[#F0FDFA] border border-[#CCFBF1] px-2.5 py-1 rounded-full shadow-xs">
-              Fortaleza - CE
-            </span>
-          </div> */}
         </header>
         <div className="flex-1 px-4 sm:px-8 pt-6 sm:pt-8 pb-28 md:pb-10">
           {children}

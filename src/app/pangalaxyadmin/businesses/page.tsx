@@ -1,4 +1,4 @@
-import { prisma } from '@/lib/prisma';
+import { getBusinessesTelemetryAction } from '@/app/actions/telemetry-action';
 import { 
   Activity, 
   Store as StoreIcon, 
@@ -19,84 +19,9 @@ export const metadata = {
 };
 
 export default async function PangalaxyBusinessesPage() {
-  // Fetch all stores and lines of business
-  const [stores, linesOfBusiness] = await Promise.all([
-    prisma.store.findMany({
-      orderBy: { name: 'asc' }
-    }),
-    prisma.lineOfBusiness.findMany()
-  ]);
+  const storeMetricsData = await getBusinessesTelemetryAction().catch(() => []);
 
-  const lobMap = new Map(linesOfBusiness.map(lob => [lob.code, lob.name]));
-
-  // Fetch metrics for each store
-  const storeMetrics = await Promise.all(stores.map(async (store) => {
-    const [
-      totalSearches,
-      uniqueSessionsGroup,
-      successfulDeliveries,
-      failedDeliveries,
-      avgResponseTimeAggregate,
-      topNeighborhoodsRaw
-    ] = await Promise.all([
-      prisma.searchEvent.count({ where: { storeId: store.id } }),
-      prisma.searchEvent.groupBy({
-        by: ['sessionId'],
-        where: { storeId: store.id }
-      }),
-      prisma.searchEvent.count({ where: { storeId: store.id, deliveryAvailable: true } }),
-      prisma.searchEvent.count({ where: { storeId: store.id, deliveryAvailable: false } }),
-      prisma.searchEvent.aggregate({
-        _avg: { responseTimeMs: true },
-        where: { storeId: store.id }
-      }),
-      prisma.searchEvent.groupBy({
-        by: ['searchedNeighborhood'],
-        _count: { id: true },
-        where: {
-          storeId: store.id,
-          searchedNeighborhood: { not: null }
-        },
-        orderBy: {
-          _count: { id: 'desc' }
-        },
-        take: 3
-      })
-    ]);
-
-    const uniqueVisitors = uniqueSessionsGroup.length;
-    const avgResponseTime = avgResponseTimeAggregate._avg.responseTimeMs 
-      ? Math.round(avgResponseTimeAggregate._avg.responseTimeMs) 
-      : 0;
-
-    const successRate = totalSearches > 0 
-      ? Math.round((successfulDeliveries / totalSearches) * 100) 
-      : 0;
-
-    const topNeighborhoods = topNeighborhoodsRaw.map(n => ({
-      name: n.searchedNeighborhood || 'Desconhecido',
-      count: n._count.id
-    }));
-
-    let businessLineLabel = 'Não especificado';
-    if (store.lineOfBusiness === 'other') {
-      businessLineLabel = store.customLineOfBusiness ? `Outro (${store.customLineOfBusiness})` : 'Outro';
-    } else if (store.lineOfBusiness && lobMap.has(store.lineOfBusiness)) {
-      businessLineLabel = lobMap.get(store.lineOfBusiness)!;
-    }
-
-    return {
-      store,
-      totalSearches,
-      uniqueVisitors,
-      successfulDeliveries,
-      failedDeliveries,
-      avgResponseTime,
-      successRate,
-      topNeighborhoods,
-      businessLineLabel
-    };
-  }));
+  const storeMetrics = storeMetricsData || [];
 
   return (
     <div className="space-y-12 animate-fadeIn text-slate-800">
@@ -115,7 +40,7 @@ export default async function PangalaxyBusinessesPage() {
 
       {/* Grid of Store Cards */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-        {storeMetrics.map(({ store, totalSearches, uniqueVisitors, successfulDeliveries, failedDeliveries, avgResponseTime, successRate, topNeighborhoods, businessLineLabel }) => (
+        {storeMetrics.map(({ store, totalSearches, uniqueVisitors, successfulDeliveries, failedDeliveries, avgResponseTime, successRate, topNeighborhoods, businessLineLabel }: any) => (
           <div 
             key={store.id} 
             className="group relative bg-white border border-[#F1ECE6] rounded-2xl p-8 shadow-sm shadow-slate-900/5 transition-all duration-300 hover:border-[#0D9488]/30 overflow-hidden text-slate-800"
@@ -232,8 +157,8 @@ export default async function PangalaxyBusinessesPage() {
                   <span>Bairros Mais Procurados nesta Loja</span>
                 </h3>
                 <div className="space-y-2.5">
-                  {topNeighborhoods.length > 0 ? (
-                    topNeighborhoods.map((n, idx) => (
+                  {topNeighborhoods && topNeighborhoods.length > 0 ? (
+                    topNeighborhoods.map((n: any, idx: number) => (
                       <div key={idx} className="flex items-center justify-between text-xs border-b border-[#F1ECE6] pb-2">
                         <span className="text-slate-700 flex items-center font-medium">
                           <span className="text-[9px] bg-slate-100 border border-slate-200 text-slate-600 px-1.5 py-0.5 rounded mr-2 font-mono font-bold">#{idx+1}</span>
